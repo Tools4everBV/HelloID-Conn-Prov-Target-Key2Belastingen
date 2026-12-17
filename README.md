@@ -46,6 +46,7 @@
     - [Update behavior](#update-behavior)
     - [Enable and disable behavior](#enable-and-disable-behavior)
     - [Delete behavior](#delete-behavior)
+    - [Skipping disable and delete](#skipping-disable-and-delete)
     - [Menu-group permissions](#menu-group-permissions)
     - [Function-specific rights](#function-specific-rights)
     - [MDU integration](#mdu-integration)
@@ -155,6 +156,8 @@ The following settings are required to connect to the Oracle database.
 | DeleteStoredProcedureName | **Optional, empty by default.** Customer-specific stored procedure executed on delete instead of the soft-delete via field mapping. Read [Delete behavior](#delete-behavior) before using it. | No |
 | ManageMduUser | **Optional, disabled by default.** Create a legacy `MDU_GEBRUIKER` record after the `WMS_GEBRCODE` record. [Read more](#mdu-integration) | No |
 | MduInDirectorySuffix | Suffix appended to the lowercase Oracle username for `MDU_IN_DIR` when `ManageMduUser` is enabled (default `\ACC\InFiles`). | No |
+| DisableAccount | **Enabled by default.** When switched off, the Disable action is skipped and only an audit log is written. [Read more](#skipping-disable-and-delete) | No |
+| DeleteAccount | **Enabled by default.** When switched off, the Delete action (soft-delete or stored procedure) is skipped and only an audit log is written. [Read more](#skipping-disable-and-delete) | No |
 
 ### Correlation configuration
 
@@ -301,6 +304,18 @@ When a stored procedure is configured:
 - The connector does not verify the result of the procedure, so a change to the procedure does not require a change to the connector. `WMS_GEBRCODE` is re-queried afterwards only to return the current data
 - Run this delete **before** the Key2BelastingenOracle delete, as such a procedure may require the Oracle user to still exist
 
+### Skipping disable and delete
+
+The settings `DisableAccount` and `DeleteAccount` are both enabled by default, which keeps the behavior described above. When a setting is switched off in the connector configuration, the corresponding action is **skipped**:
+
+- Disable does not set the mapped fields (by default `INDACTIEF = 'N'`), and delete does not perform the soft-delete or execute the delete stored procedure. The `WMS_GEBRCODE` record is left unchanged.
+- No error is raised; HelloID writes an audit log (`Skipped disabling` / `Skipped deleting`, `IsError = false`). A HelloID notification on the Disable or Delete action can be used to inform functional management, who then perform the action manually. Configure and test the notification in HelloID.
+- The action is only skipped when it would actually change the account; an account that is already disabled or deleted still reports `NoChanges`.
+- Governance reconciliation resolutions for Disable and Delete are skipped as well.
+- Only an explicitly switched-off setting skips the action. A setting that is missing from the configuration (for example in an existing implementation that has not saved the configuration since this option was added) behaves as before.
+
+> [!IMPORTANT]
+> HelloID treats a skipped action as successful: after a skipped Delete the account reference is removed from the person, while the account still exists in the target system. When correlation is enabled, a later create correlates with the existing account. The account import reports the actual state of the target system.
 ### Menu-group permissions
 
 Install `permissions/menuGroups` only where menu groups can be governed by HelloID Business Rules. This permissiontype is **Fit For Purpose (FFP)**, see [Fit For Purpose (FFP)](#fit-for-purpose-ffp).
@@ -332,6 +347,9 @@ Delete and Disable can be triggered from governance reconciliation (`$actionCont
 | Disable | `INDACTIEF = 'N'` |
 | Delete (no stored procedure) | `INDACTIEF = 'N'` |
 | Delete (stored procedure) | Only the account reference; the procedure is executed as in enforcement mode |
+
+> [!NOTE]
+> The settings `DisableAccount` and `DeleteAccount` also apply to governance reconciliation resolutions, see [Skipping disable and delete](#skipping-disable-and-delete).
 
 > [!IMPORTANT]
 > The hardcoded reconciliation values are equal to the supplied field mapping. When the Disable or Delete field mapping is changed, update the values in `disable.ps1`/`delete.ps1` accordingly.
