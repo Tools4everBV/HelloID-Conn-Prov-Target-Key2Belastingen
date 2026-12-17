@@ -177,7 +177,7 @@ try {
                 Value = if ([string]::IsNullOrEmpty([string]$correlatedAccount.$fieldName)) { '' } else { [string]$correlatedAccount.$fieldName }
             }
         }
-        $propertiesChanged = @(Compare-Object -ReferenceObject $currentProperties -DifferenceObject $desiredProperties -Property Name, Value -PassThru | Where-Object SideIndicator -eq '=>' | Select-Object -ExpandProperty Name)
+        $propertiesChanged = @(Compare-Object -CaseSensitive -ReferenceObject $currentProperties -DifferenceObject $desiredProperties -Property Name, Value -PassThru | Where-Object SideIndicator -eq '=>' | Select-Object -ExpandProperty Name)
 
         if (($propertiesChanged | Measure-Object).Count -gt 0) {
             $action = 'DisableAccount'
@@ -193,6 +193,15 @@ try {
         $action = 'NotFound'
     }
     Write-Information "Determined action: [$action]"
+
+    # DisableAccount: when switched off in the configuration the account is left unchanged and only an audit log is written, so a HelloID notification can inform functional management.
+    # Only skipped when the account would actually change; an already disabled account stays NoChanges. Also applies to governance reconciliation resolutions.
+    $disableAccountEnabled = $actionContext.Configuration.DisableAccount -ne $false
+    if ($action -eq 'DisableAccount' -and -not $disableAccountEnabled) {
+        $outputContext.Data = ($correlatedAccount | Select-Object -Property $outputFields | ConvertTo-Json -Depth 10 | ConvertFrom-Json)
+        $action = 'SkipDisableAccount'
+        Write-Information "Automatic disable is turned off. Determined action changed to: [$action]"
+    }
 
     switch ($action) {
         'DisableAccount' {
@@ -223,6 +232,20 @@ try {
             }
             else {
                 Write-Information "[DryRun] Would disable WMS_GEBRCODE record [$($actionContext.References.Account)]. Properties changed: [$($propertiesChanged -join ', ')]"
+            }
+            break
+        }
+
+        'SkipDisableAccount' {
+            if (-not ($actionContext.DryRun -eq $true)) {
+                $outputContext.AuditLogs.Add([PSCustomObject]@{
+                        Action  = 'DisableAccount'
+                        Message = "Skipped disabling WMS_GEBRCODE record [$($actionContext.References.Account)]. Reason: automatic disable is turned off (DisableAccount). Functional management must review and disable the account manually."
+                        IsError = $false
+                    })
+            }
+            else {
+                Write-Information "[DryRun] Would skip disabling WMS_GEBRCODE record [$($actionContext.References.Account)]. Reason: automatic disable is turned off (DisableAccount)"
             }
             break
         }

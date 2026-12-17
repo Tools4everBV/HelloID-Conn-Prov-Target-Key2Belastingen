@@ -204,7 +204,7 @@ try {
                     Value = if ([string]::IsNullOrEmpty([string]$correlatedAccount.$fieldName)) { '' } else { [string]$correlatedAccount.$fieldName }
                 }
             }
-            $propertiesChanged = @(Compare-Object -ReferenceObject $currentProperties -DifferenceObject $desiredProperties -Property Name, Value -PassThru | Where-Object SideIndicator -eq '=>' | Select-Object -ExpandProperty Name)
+            $propertiesChanged = @(Compare-Object -CaseSensitive -ReferenceObject $currentProperties -DifferenceObject $desiredProperties -Property Name, Value -PassThru | Where-Object SideIndicator -eq '=>' | Select-Object -ExpandProperty Name)
 
             if (($propertiesChanged | Measure-Object).Count -gt 0) {
                 $action = 'DeleteAccount'
@@ -221,6 +221,15 @@ try {
         $action = 'NotFound'
     }
     Write-Information "Determined action: [$action]"
+
+    # DeleteAccount: when switched off in the configuration the account is left unchanged and only an audit log is written, so a HelloID notification can inform functional management.
+    # Only skipped when the account would actually be deleted (the stored procedure is not executed either). Also applies to governance reconciliation resolutions.
+    $deleteAccountEnabled = $actionContext.Configuration.DeleteAccount -ne $false
+    if ($action -in @('DeleteAccount', 'DeleteAccountByStoredProcedure') -and -not $deleteAccountEnabled) {
+        $outputContext.Data = ($correlatedAccount | Select-Object -Property $outputFields | ConvertTo-Json -Depth 10 | ConvertFrom-Json)
+        $action = 'SkipDeleteAccount'
+        Write-Information "Automatic delete is turned off. Determined action changed to: [$action]"
+    }
 
     switch ($action) {
         'DeleteAccount' {
@@ -292,6 +301,20 @@ try {
             }
             else {
                 Write-Information "[DryRun] Would execute stored procedure [$storedProcedureName] for Oracle user [$gebrOra]"
+            }
+            break
+        }
+
+        'SkipDeleteAccount' {
+            if (-not ($actionContext.DryRun -eq $true)) {
+                $outputContext.AuditLogs.Add([PSCustomObject]@{
+                        Action  = 'DeleteAccount'
+                        Message = "Skipped deleting WMS_GEBRCODE record [$($actionContext.References.Account)]. Reason: automatic delete is turned off (DeleteAccount). Functional management must review and delete the account manually."
+                        IsError = $false
+                    })
+            }
+            else {
+                Write-Information "[DryRun] Would skip deleting WMS_GEBRCODE record [$($actionContext.References.Account)]. Reason: automatic delete is turned off (DeleteAccount)"
             }
             break
         }
