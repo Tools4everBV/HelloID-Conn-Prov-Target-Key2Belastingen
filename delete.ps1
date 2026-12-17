@@ -222,6 +222,15 @@ try {
     }
     Write-Information "Determined action: [$action]"
 
+    # DeleteAccount: when switched off in the configuration the account is left unchanged and only an audit log is written, so a HelloID notification can inform functional management.
+    # Only skipped when the account would actually be deleted (the stored procedure is not executed either). Also applies to governance reconciliation resolutions.
+    $deleteAccountEnabled = $actionContext.Configuration.DeleteAccount -ne $false
+    if ($action -in @('DeleteAccount', 'DeleteAccountByStoredProcedure') -and -not $deleteAccountEnabled) {
+        $outputContext.Data = ($correlatedAccount | Select-Object -Property $outputFields | ConvertTo-Json -Depth 10 | ConvertFrom-Json)
+        $action = 'SkipDeleteAccount'
+        Write-Information "Automatic delete is turned off. Determined action changed to: [$action]"
+    }
+
     switch ($action) {
         'DeleteAccount' {
             $actionMessage = "deleting (soft-delete) WMS_GEBRCODE record [$($actionContext.References.Account)]. Properties changed: [$($propertiesChanged -join ', ')]"
@@ -292,6 +301,20 @@ try {
             }
             else {
                 Write-Information "[DryRun] Would execute stored procedure [$storedProcedureName] for Oracle user [$gebrOra]"
+            }
+            break
+        }
+
+        'SkipDeleteAccount' {
+            if (-not ($actionContext.DryRun -eq $true)) {
+                $outputContext.AuditLogs.Add([PSCustomObject]@{
+                        Action  = 'DeleteAccount'
+                        Message = "Skipped deleting WMS_GEBRCODE record [$($actionContext.References.Account)]. Reason: automatic delete is turned off (DeleteAccount). Functional management must review and delete the account manually."
+                        IsError = $false
+                    })
+            }
+            else {
+                Write-Information "[DryRun] Would skip deleting WMS_GEBRCODE record [$($actionContext.References.Account)]. Reason: automatic delete is turned off (DeleteAccount)"
             }
             break
         }
