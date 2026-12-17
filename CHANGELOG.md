@@ -7,7 +7,11 @@ All notable changes to this project will be documented in this file. The format 
 ### Added
 
 - Connector settings `DisableAccount` and `DeleteAccount` (both enabled by default, so existing behavior is unchanged). When switched off, the Disable or Delete action is skipped and only an audit log without error is written, so a HelloID notification can inform functional management that a manual action is needed. This also applies to governance reconciliation resolutions.
-- README: section "Skipping disable and delete" and the two settings in the connection settings table.
+- README: section "Skipping disable and delete", a "Behavior settings" section for the two settings, and the sections "API endpoints" and "API documentation" (there is no API; the connector uses the Oracle database directly).
+
+### Fixed
+
+- Enable, disable, delete and update compared mapped values case-insensitively, so a change of only upper or lower case was not detected. The comparison is now case-sensitive.
 ## [2.0.0] - 2026-09-30
 
 ### Added

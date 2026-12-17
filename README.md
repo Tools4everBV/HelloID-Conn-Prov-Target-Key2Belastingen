@@ -32,6 +32,7 @@
     - [HelloID Icon URL](#helloid-icon-url)
     - [Requirements](#requirements)
     - [Connection settings](#connection-settings)
+    - [Behavior settings](#behavior-settings)
     - [Correlation configuration](#correlation-configuration)
     - [Field mapping](#field-mapping)
     - [Account reference](#account-reference)
@@ -57,6 +58,8 @@
     - [Common Oracle errors](#common-oracle-errors)
   - [Development resources](#development-resources)
     - [Database objects](#database-objects)
+    - [API endpoints](#api-endpoints)
+    - [API documentation](#api-documentation)
     - [Oracle documentation](#oracle-documentation)
     - [Script conventions](#script-conventions)
   - [Getting help](#getting-help)
@@ -156,6 +159,11 @@ The following settings are required to connect to the Oracle database.
 | DeleteStoredProcedureName | **Optional, empty by default.** Customer-specific stored procedure executed on delete instead of the soft-delete via field mapping. Read [Delete behavior](#delete-behavior) before using it. | No |
 | ManageMduUser | **Optional, disabled by default.** Create a legacy `MDU_GEBRUIKER` record after the `WMS_GEBRCODE` record. [Read more](#mdu-integration) | No |
 | MduInDirectorySuffix | Suffix appended to the lowercase Oracle username for `MDU_IN_DIR` when `ManageMduUser` is enabled (default `\ACC\InFiles`). | No |
+
+### Behavior settings
+
+| Setting | Description | Mandatory |
+| ------- | ----------- | --------- |
 | DisableAccount | **Enabled by default.** When switched off, the Disable action is skipped and only an audit log is written. [Read more](#skipping-disable-and-delete) | No |
 | DeleteAccount | **Enabled by default.** When switched off, the Delete action (soft-delete or stored procedure) is skipped and only an audit log is written. [Read more](#skipping-disable-and-delete) | No |
 
@@ -272,7 +280,7 @@ The following is possible but was not built. A next implementation can add it wh
 
 ### Update behavior
 
-- Update compares all update-mapped, mutable fields with `Compare-Object` and only updates changed values. Null and empty strings are normalized to the same value before comparison
+- Update compares all update-mapped, mutable fields with a case-sensitive `Compare-Object` (a change of only upper or lower case is detected as a change) and only updates changed values. Null and empty strings are normalized to the same value before comparison
 - When no fields are mapped for Update, update reports `NoChanges`
 - `GEBRCODE` and `GEBR_ORA` are not updated
 - Update, enable, disable and delete populate `outputContext.PreviousData` with the current database state and `outputContext.Data` with the expected post-action state
@@ -310,8 +318,9 @@ The settings `DisableAccount` and `DeleteAccount` are both enabled by default, w
 
 - Disable does not set the mapped fields (by default `INDACTIEF = 'N'`), and delete does not perform the soft-delete or execute the delete stored procedure. The `WMS_GEBRCODE` record is left unchanged.
 - No error is raised; HelloID writes an audit log (`Skipped disabling` / `Skipped deleting`, `IsError = false`). A HelloID notification on the Disable or Delete action can be used to inform functional management, who then perform the action manually. Configure and test the notification in HelloID.
-- The action is only skipped when it would actually change the account; an account that is already disabled or deleted still reports `NoChanges`.
+- The action is only skipped when it would actually change the account; an account that is already disabled or deleted still reports `NoChanges`. When a delete stored procedure is configured, delete always executes the procedure (also for an already inactive account), so the skip then always applies.
 - Governance reconciliation resolutions for Disable and Delete are skipped as well.
+- HelloID revokes the permissions it manages when the account entitlement is revoked. The settings only skip the Disable and Delete actions, so the account can remain without those permissions (menu groups).
 - Only an explicitly switched-off setting skips the action. A setting that is missing from the configuration (for example in an existing implementation that has not saved the configuration since this option was added) behaves as before.
 
 > [!IMPORTANT]
@@ -389,6 +398,13 @@ The following database objects are used by the connector:
 | `MENU_B_USER` | `permissions/menuGroups` | Menu-group assignments per Oracle user |
 | `DeleteStoredProcedureName` | Delete (optional) | Customer-specific delete procedure, called with `GEBR_ORA` |
 
+### API endpoints
+
+This connector does not use an API. It connects directly to the Oracle database of Key2 Belastingen through the `System.Data.OracleClient` provider, so there are no API endpoints. The database objects it uses are listed in [Database objects](#database-objects).
+
+### API documentation
+
+There is no API documentation. No public documentation of the Key2 Belastingen database objects (for example `WMS_GEBRCODE`) is known to us; request it from the supplier of Key2 Belastingen when needed. The Oracle SQL statements used are documented in [Oracle documentation](#oracle-documentation).
 ### Oracle documentation
 
 - [SELECT](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html)
