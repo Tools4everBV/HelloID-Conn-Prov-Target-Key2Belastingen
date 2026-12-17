@@ -204,7 +204,7 @@ try {
                     Value = if ([string]::IsNullOrEmpty([string]$correlatedAccount.$fieldName)) { '' } else { [string]$correlatedAccount.$fieldName }
                 }
             }
-            $propertiesChanged = @(Compare-Object -ReferenceObject $currentProperties -DifferenceObject $desiredProperties -Property Name, Value -PassThru | Where-Object SideIndicator -eq '=>' | Select-Object -ExpandProperty Name)
+            $propertiesChanged = @(Compare-Object -CaseSensitive -ReferenceObject $currentProperties -DifferenceObject $desiredProperties -Property Name, Value -PassThru | Where-Object SideIndicator -eq '=>' | Select-Object -ExpandProperty Name)
 
             if (($propertiesChanged | Measure-Object).Count -gt 0) {
                 $action = 'DeleteAccount'
