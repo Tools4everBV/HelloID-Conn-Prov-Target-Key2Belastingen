@@ -169,7 +169,7 @@ try {
         # Without update-mapped fields there is nothing to compare; Compare-Object does not accept empty input
         $propertiesChanged = @()
         if (($updatableFields | Measure-Object).Count -gt 0) {
-            $propertiesChanged = @(Compare-Object -ReferenceObject $currentProperties -DifferenceObject $desiredProperties -Property Name, Value -PassThru | Where-Object SideIndicator -eq '=>' | Select-Object -ExpandProperty Name)
+            $propertiesChanged = @(Compare-Object -CaseSensitive -ReferenceObject $currentProperties -DifferenceObject $desiredProperties -Property Name, Value -PassThru | Where-Object SideIndicator -eq '=>' | Select-Object -ExpandProperty Name)
         }
 
         if (($propertiesChanged | Measure-Object).Count -gt 0) {
