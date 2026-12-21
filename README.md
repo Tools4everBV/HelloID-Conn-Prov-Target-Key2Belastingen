@@ -325,6 +325,7 @@ The settings `DisableAccount` and `DeleteAccount` are both enabled by default, w
 
 > [!IMPORTANT]
 > HelloID treats a skipped action as successful: after a skipped Delete the account reference is removed from the person, while the account still exists in the target system. When correlation is enabled, a later create correlates with the existing account. The account import reports the actual state of the target system.
+
 ### Menu-group permissions
 
 Install `permissions/menuGroups` only where menu groups can be governed by HelloID Business Rules. This permissiontype is **Fit For Purpose (FFP)**, see [Fit For Purpose (FFP)](#fit-for-purpose-ffp).
@@ -405,6 +406,7 @@ This connector does not use an API. It connects directly to the Oracle database 
 ### API documentation
 
 There is no API documentation. No public documentation of the Key2 Belastingen database objects (for example `WMS_GEBRCODE`) is known to us; request it from the supplier of Key2 Belastingen when needed. The Oracle SQL statements used are documented in [Oracle documentation](#oracle-documentation).
+
 ### Oracle documentation
 
 - [SELECT](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html)

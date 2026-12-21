@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com), and this project adheres to [Semantic Versioning](https://semver.org).
 
-## [2.1.0] - 2026-12-17
+## [2.1.0] - 2026-12-21
 
 ### Added
 
@@ -12,6 +12,7 @@ All notable changes to this project will be documented in this file. The format 
 ### Fixed
 
 - Enable, disable, delete and update compared mapped values case-insensitively, so a change of only upper or lower case was not detected. The comparison is now case-sensitive.
+
 ## [2.0.0] - 2026-09-30
 
 ### Added
